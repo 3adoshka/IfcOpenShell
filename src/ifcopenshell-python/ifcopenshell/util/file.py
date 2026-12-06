@@ -89,7 +89,10 @@ class IfcHeaderExtractor:
         data = HeaderMetadata()
         max_lines_to_parse = 50
         for _ in range(max_lines_to_parse):
-            line = next(ifc_file)
+            try:
+                line = next(ifc_file)
+            except StopIteration:
+                break
             if isinstance(line, bytes):
                 line = line.decode("utf-8")
             if line.startswith("FILE_DESCRIPTION"):
@@ -110,5 +113,5 @@ class IfcHeaderExtractor:
         return data
 
     def extract_ifc_zip(self) -> HeaderMetadata:
-        archive = zipfile.ZipFile(self.filepath, "r")
-        return self.extract_ifc_spf(archive.open(archive.filelist[0]))
+        with zipfile.ZipFile(self.filepath, "r") as archive:
+            return self.extract_ifc_spf(archive.open(archive.filelist[0]))

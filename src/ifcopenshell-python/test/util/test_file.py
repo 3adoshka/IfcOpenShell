@@ -63,3 +63,17 @@ class TestExtractHeaderMetadata(test.bootstrap.IFC4):
         with zipfile.ZipFile(zip_filepath, mode="w") as zf:
             zf.write(str(ifc_filepath))
         self.check_metadata_fields(str(zip_filepath))
+
+    def test_short_ifc_without_schema(self, tmp_path):
+        short_ifc = tmp_path / "short.ifc"
+        short_ifc.write_text(
+            "ISO-10303-21;\n"
+            "HEADER;\n"
+            "FILE_DESCRIPTION(('Short header'),'2;1');\n"
+            "ENDSEC;\n",
+            encoding="utf-8",
+        )
+        metadata = subject.IfcHeaderExtractor(str(short_ifc)).extract()
+        assert metadata.get("description") == "Short header"
+        assert metadata.get("implementation_level") == "2;1"
+        assert "schema_name" not in metadata
