@@ -23,7 +23,9 @@ from typing import Union
 import ifcopenshell
 
 
-def get_constraints(product: ifcopenshell.entity_instance) -> list[ifcopenshell.entity_instance]:
+def get_constraints(
+    product: ifcopenshell.entity_instance,
+) -> list[ifcopenshell.entity_instance]:
     """
     Retrieves the constraints assigned to the `product`.
 
@@ -37,7 +39,9 @@ def get_constraints(product: ifcopenshell.entity_instance) -> list[ifcopenshell.
     return constraints
 
 
-def get_constrained_elements(constraint: ifcopenshell.entity_instance) -> set[ifcopenshell.entity_instance]:
+def get_constrained_elements(
+    constraint: ifcopenshell.entity_instance,
+) -> set[ifcopenshell.entity_instance]:
     """
     Retrieves the elements constrained by a `constraint`.
 
@@ -51,7 +55,9 @@ def get_constrained_elements(constraint: ifcopenshell.entity_instance) -> set[if
     return elements
 
 
-def get_metrics(constraint: ifcopenshell.entity_instance) -> list[ifcopenshell.entity_instance]:
+def get_metrics(
+    constraint: ifcopenshell.entity_instance,
+) -> list[ifcopenshell.entity_instance]:
     """
     Retrieves the list of nested constraints for a IfcObjective `constraint`.
 
@@ -60,7 +66,7 @@ def get_metrics(constraint: ifcopenshell.entity_instance) -> list[ifcopenshell.e
     """
 
     metrics = []
-    for metric in constraint.BenchmarkValues or []:
+    for metric in getattr(constraint, "BenchmarkValues", None) or []:
         metrics.append(metric)
     return metrics
 
@@ -72,7 +78,11 @@ def get_metric_reference(metric: ifcopenshell.entity_instance, is_deep=True):
                 if not path:
                     path = ref.AttributeIdentifier
                 else:
-                    path += ".{}".format(ref.AttributeIdentifier) if ref.AttributeIdentifier else ""
+                    path += (
+                        ".{}".format(ref.AttributeIdentifier)
+                        if ref.AttributeIdentifier
+                        else ""
+                    )
                 return get_reference_Attribute(ref.InnerReference, path)
             else:
                 return ref.AttributeIdentifier
