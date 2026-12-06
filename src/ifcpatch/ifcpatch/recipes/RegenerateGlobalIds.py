@@ -23,7 +23,9 @@ import ifcopenshell.guid
 
 
 class Patcher:
-    def __init__(self, file: ifcopenshell.file, logger: Logger, only_duplicates: bool = False):
+    def __init__(
+        self, file: ifcopenshell.file, logger: Logger, only_duplicates: bool = False
+    ):
         """Regenerate GlobalIds in an IFC model
 
         All root elements in an IFC model must be identified by a unique Global
@@ -70,7 +72,7 @@ class Patcher:
                         ifcopenshell.guid.expand(element.GlobalId)
                     except:
                         element.GlobalId = ifcopenshell.guid.new()
-                    invalid_ids += 1
+                        invalid_ids += 1
                 guids.add(element.GlobalId)
 
             print("Replaced %s duplicate GlobalIds" % duplicates)

@@ -28,7 +28,9 @@ class TestRegenerateGlobalIds(test.bootstrap.IFC4):
         project = ifcopenshell.api.root.create_entity(self.file, ifc_class="IfcProject")
         wall = ifcopenshell.api.root.create_entity(self.file, ifc_class="IfcWall")
         used_guids = {project.GlobalId, wall.GlobalId}
-        ifcpatch.execute({"file": self.file, "recipe": "RegenerateGlobalIds", "arguments": [False]})
+        ifcpatch.execute(
+            {"file": self.file, "recipe": "RegenerateGlobalIds", "arguments": [False]}
+        )
         new_guids = {project.GlobalId, wall.GlobalId}
         assert not new_guids.intersection(used_guids)
 
@@ -39,10 +41,31 @@ class TestRegenerateGlobalIds(test.bootstrap.IFC4):
         wall1.GlobalId = wall2.GlobalId
         used_guids = {project, wall1.GlobalId, wall2.GlobalId}
 
-        ifcpatch.execute({"file": self.file, "recipe": "RegenerateGlobalIds", "arguments": [True]})
+        ifcpatch.execute(
+            {"file": self.file, "recipe": "RegenerateGlobalIds", "arguments": [True]}
+        )
         new_guids = {project, wall1.GlobalId, wall2.GlobalId}
         assert len(new_guids) == 3
         assert len(new_guids.intersection(used_guids)) == 2
+
+    def test_regenerate_guids_for_invalid_ids(self, capsys):
+        valid_wall = ifcopenshell.api.root.create_entity(self.file, ifc_class="IfcWall")
+        invalid_wall = ifcopenshell.api.root.create_entity(
+            self.file, ifc_class="IfcWall"
+        )
+        invalid_wall.GlobalId = "bad-guid"
+        valid_guid = valid_wall.GlobalId
+
+        ifcpatch.execute(
+            {"file": self.file, "recipe": "RegenerateGlobalIds", "arguments": [True]}
+        )
+        captured = capsys.readouterr()
+
+        assert valid_wall.GlobalId == valid_guid
+        assert invalid_wall.GlobalId != "bad-guid"
+        assert len(invalid_wall.GlobalId) == 22
+        assert "Replaced 0 duplicate GlobalIds" in captured.out
+        assert "Replaced 1 invalid GlobalIds" in captured.out
 
 
 class TestRegenerateGlobalIdsIFC2X3(test.bootstrap.IFC2X3, TestRegenerateGlobalIds):
