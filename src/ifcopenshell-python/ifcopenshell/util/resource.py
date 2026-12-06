@@ -39,24 +39,34 @@ RESOURCES_TO_QUANTITIES: dict[str, tuple[str, ...]] = {
 }
 
 
-def get_productivity(resource: ifcopenshell.entity_instance, should_inherit: bool = True) -> PRODUCTIVITY_PSET_DATA:
-    productivity = ifcopenshell.util.element.get_psets(resource).get("EPset_Productivity", None)
+def get_productivity(
+    resource: ifcopenshell.entity_instance, should_inherit: bool = True
+) -> PRODUCTIVITY_PSET_DATA:
+    productivity = ifcopenshell.util.element.get_psets(resource).get(
+        "EPset_Productivity", None
+    )
     if should_inherit and not productivity:
         # Note: This is not part of the Schema - but it makes sense to inherit from parent
         productivity = get_parent_productivity(resource)
     return productivity
 
 
-def get_parent_productivity(resource: ifcopenshell.entity_instance) -> PRODUCTIVITY_PSET_DATA:
+def get_parent_productivity(
+    resource: ifcopenshell.entity_instance,
+) -> PRODUCTIVITY_PSET_DATA:
     if not resource.Nests:
         return
     else:
         parent_resource = resource.Nests[0].RelatingObject
-        productivity = ifcopenshell.util.element.get_psets(parent_resource).get("EPset_Productivity", None)
+        productivity = ifcopenshell.util.element.get_psets(parent_resource).get(
+            "EPset_Productivity", None
+        )
         return productivity
 
 
 def get_unit_consumed(productivity: PRODUCTIVITY_PSET_DATA) -> Union[Any, None]:
+    if not productivity:
+        return
     duration = productivity.get("BaseQuantityConsumed", None)
     if not duration:
         return
@@ -75,7 +85,9 @@ def get_quantity_produced_name(productivity: PRODUCTIVITY_PSET_DATA):
     return productivity.get("BaseQuantityProducedName", "")
 
 
-def get_total_quantity_produced(resource: ifcopenshell.entity_instance, quantity_name_in_process: str) -> float:
+def get_total_quantity_produced(
+    resource: ifcopenshell.entity_instance, quantity_name_in_process: str
+) -> float:
     def get_product_quantity(product: ifcopenshell.entity_instance, quantity_name: str):
         psets = ifcopenshell.util.element.get_psets(product)
         for pset in psets.values():
@@ -93,7 +105,9 @@ def get_total_quantity_produced(resource: ifcopenshell.entity_instance, quantity
     return total
 
 
-def get_parametric_resource_products(resource: ifcopenshell.entity_instance) -> list[ifcopenshell.entity_instance]:
+def get_parametric_resource_products(
+    resource: ifcopenshell.entity_instance,
+) -> list[ifcopenshell.entity_instance]:
     products = []
     for rel in resource.HasAssignments or []:
         if not rel.is_a("IfcRelAssignsToProcess"):
@@ -105,20 +119,26 @@ def get_parametric_resource_products(resource: ifcopenshell.entity_instance) -> 
     return products
 
 
-def get_task_assignments(resource: ifcopenshell.entity_instance) -> Union[ifcopenshell.entity_instance, None]:
+def get_task_assignments(
+    resource: ifcopenshell.entity_instance,
+) -> Union[ifcopenshell.entity_instance, None]:
     for rel in resource.HasAssignments or []:
         if not rel.is_a("IfcRelAssignsToProcess"):
             continue
         return rel.RelatingProcess
 
 
-def get_resource_required_work(resource: ifcopenshell.entity_instance) -> Union[str, None]:
+def get_resource_required_work(
+    resource: ifcopenshell.entity_instance,
+) -> Union[str, None]:
     productivity = get_productivity(resource)
     if productivity:
         quantity_produced = get_quantity_produced(productivity)
         time_consumed = get_unit_consumed(productivity)
         quantity_name_in_process = get_quantity_produced_name(productivity)
-        total_quantity_to_produce = get_total_quantity_produced(resource, quantity_name_in_process)
+        total_quantity_to_produce = get_total_quantity_produced(
+            resource, quantity_name_in_process
+        )
         if not time_consumed or not quantity_produced or not total_quantity_to_produce:
             return
         iso_string = ""
@@ -135,21 +155,39 @@ def get_resource_required_work(resource: ifcopenshell.entity_instance) -> Union[
         return iso_string
 
 
-def get_nested_resources(resource: ifcopenshell.entity_instance) -> list[ifcopenshell.entity_instance]:
-    return [object for rel in resource.IsNestedBy or [] for object in rel.RelatedObjects]
+def get_nested_resources(
+    resource: ifcopenshell.entity_instance,
+) -> list[ifcopenshell.entity_instance]:
+    return [
+        object for rel in resource.IsNestedBy or [] for object in rel.RelatedObjects
+    ]
 
 
-def get_cost(resource: ifcopenshell.entity_instance) -> tuple[Union[float, None], Union[str, None]]:
+def get_cost(
+    resource: ifcopenshell.entity_instance,
+) -> tuple[Union[float, None], Union[str, None]]:
     """Get cost data for IfcConstructionResource.
 
     :return: a tuple of cost and unit.
     """
     cost, unit = None, None
     if base_costs := resource.BaseCosts:
-        costs = [ifcopenshell.util.cost.calculate_applied_value(resource, cost_value) for cost_value in base_costs]
+        costs = [
+            ifcopenshell.util.cost.calculate_applied_value(resource, cost_value)
+            for cost_value in base_costs
+        ]
         cost = sum(costs)
-        unit_basis = next((unit_basis for cost_value in base_costs if (unit_basis := cost_value.UnitBasis)), None)
-        if unit_basis and (unit_component := unit_basis.UnitComponent).is_a("IfcConversionBasedUnit"):
+        unit_basis = next(
+            (
+                unit_basis
+                for cost_value in base_costs
+                if (unit_basis := cost_value.UnitBasis)
+            ),
+            None,
+        )
+        if unit_basis and (unit_component := unit_basis.UnitComponent).is_a(
+            "IfcConversionBasedUnit"
+        ):
             unit = unit_component.Name
     return cost, unit
 
@@ -163,7 +201,9 @@ def get_quantity(resource: ifcopenshell.entity_instance) -> float:
     return 1.0 if quantity is None else quantity[3]
 
 
-def get_parent_cost(resource: ifcopenshell.entity_instance) -> Union[tuple[Union[float, None], Union[str, None]], None]:
+def get_parent_cost(
+    resource: ifcopenshell.entity_instance,
+) -> Union[tuple[Union[float, None], Union[str, None]], None]:
     if not (nests := resource.Nests):
         return
     else:
