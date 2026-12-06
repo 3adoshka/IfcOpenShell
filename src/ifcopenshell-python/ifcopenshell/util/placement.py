@@ -53,7 +53,8 @@ def a2p(o: Iterable[float], z: Iterable[float], x: Iterable[float]) -> MatrixTyp
 
 
 def get_placement(
-    placement: Optional[ifcopenshell.entity_instance] = None, should_return_si: bool = False
+    placement: Optional[ifcopenshell.entity_instance] = None,
+    should_return_si: bool = False,
 ) -> MatrixType:
     """Parse an object or coordinate placement into a 4x4 transformation matrix
 
@@ -83,7 +84,9 @@ def get_placement(
     """
     if placement is None:
         return np.eye(4)
-    mat4 = np.array(ifcopenshell.geom.map_shape(ifcopenshell.geom.settings(), placement).components)
+    mat4 = np.array(
+        ifcopenshell.geom.map_shape(ifcopenshell.geom.settings(), placement).components
+    )
     if not should_return_si:
         # map_shape does not respect the "convert-back-units" setting, so we need to apply the unit scale ourselves
         factor = ifcopenshell.util.unit.calculate_unit_scale(placement.file)
@@ -91,13 +94,17 @@ def get_placement(
     return mat4
 
 
-def _operator_placement(inst: ifcopenshell.entity_instance, should_return_si: bool) -> MatrixType:
+def _operator_placement(
+    inst: ifcopenshell.entity_instance, should_return_si: bool
+) -> MatrixType:
     origin = np.zeros(3)
     origin[: len(inst.LocalOrigin.Coordinates)] = inst.LocalOrigin.Coordinates
     if should_return_si:
         origin *= ifcopenshell.util.unit.calculate_unit_scale(inst.file)
     axes = np.eye(3)
-    for axis, direction in zip(axes, (inst.Axis1, inst.Axis2, getattr(inst, "Axis3", None))):
+    for axis, direction in zip(
+        axes, (inst.Axis1, inst.Axis2, getattr(inst, "Axis3", None))
+    ):
         if direction:
             axis[: len(direction.DirectionRatios)] = direction.DirectionRatios
     matrix = a2p(origin, axes[2], axes[0])
@@ -105,7 +112,11 @@ def _operator_placement(inst: ifcopenshell.entity_instance, should_return_si: bo
     if matrix[:3, 1].dot(axes[1]) < 0.0:
         matrix[:3, 1] *= -1.0
     scale = inst.Scale or 1.0
-    scales = [scale, scale, scale if inst.is_a("IfcCartesianTransformationOperator3D") else 1.0]
+    scales = [
+        scale,
+        scale,
+        scale if inst.is_a("IfcCartesianTransformationOperator3D") else 1.0,
+    ]
     if inst.is_a("IfcCartesianTransformationOperator3DnonUniform"):
         scales[1] = inst.Scale2 if inst.Scale2 is not None else scale
         scales[2] = inst.Scale3 if inst.Scale3 is not None else scale
@@ -125,7 +136,9 @@ def get_mappeditem_transformation(item: ifcopenshell.entity_instance) -> MatrixT
     :param item: The IfcMappedItem entity
     :return: A 4x4 numpy transformation matrix
     """
-    return get_placement(item.MappingTarget) @ get_placement(item.MappingSource.MappingOrigin)
+    return get_placement(item.MappingTarget) @ get_placement(
+        item.MappingSource.MappingOrigin
+    )
 
 
 def get_storey_elevation(storey: ifcopenshell.entity_instance) -> float:
@@ -143,7 +156,9 @@ def get_storey_elevation(storey: ifcopenshell.entity_instance) -> float:
     return getattr(storey, "Elevation", 0.0) or 0.0
 
 
-def get_grid_axis_coordinates(axis: ifcopenshell.entity_instance) -> npt.NDArray[np.float64]:
+def get_grid_axis_coordinates(
+    axis: ifcopenshell.entity_instance,
+) -> npt.NDArray[np.float64]:
     """Get the points a grid axis runs through, in world coordinates
 
     A grid axis curve is defined in the object coordinate system of the IfcGrid
@@ -176,7 +191,9 @@ def get_grid_axis_coordinates(axis: ifcopenshell.entity_instance) -> npt.NDArray
         raise ValueError(f"IfcGridAxis #{axis.id()} {axis.AxisTag!r} has no AxisCurve")
     grids = axis.PartOfU or axis.PartOfV or axis.PartOfW
     if not grids:
-        raise ValueError(f"IfcGridAxis #{axis.id()} {axis.AxisTag!r} belongs to no IfcGrid")
+        raise ValueError(
+            f"IfcGridAxis #{axis.id()} {axis.AxisTag!r} belongs to no IfcGrid"
+        )
 
     W = ifcopenshell.ifcopenshell_wrapper
     settings = ifcopenshell.geom.settings()
@@ -187,10 +204,17 @@ def get_grid_axis_coordinates(axis: ifcopenshell.entity_instance) -> npt.NDArray
             tolerance = settings.get("precision")
             for edge in item.children:
                 segment = sample(edge)
-                if points and np.linalg.norm(np.array(points[-1]) - segment[0]) < tolerance:
+                if (
+                    points
+                    and np.linalg.norm(np.array(points[-1]) - segment[0]) < tolerance
+                ):
                     segment = segment[1:]
                 points.extend(segment)
-            if item.closed and len(points) > 1 and np.linalg.norm(np.array(points[0]) - points[-1]) > tolerance:
+            if (
+                item.closed
+                and len(points) > 1
+                and np.linalg.norm(np.array(points[0]) - points[-1]) > tolerance
+            ):
                 points.append(points[0])
             return points
         if isinstance(item, W.trimmed_curve):
@@ -198,17 +222,24 @@ def get_grid_axis_coordinates(axis: ifcopenshell.entity_instance) -> npt.NDArray
         elif isinstance(item, (W.circle, W.ellipse)):
             end = 2 * np.pi
         else:
-            raise ValueError(f"IfcGridAxis #{axis.id()} {axis.AxisTag!r} has an unbounded {curve.is_a()} as AxisCurve")
+            raise ValueError(
+                f"IfcGridAxis #{axis.id()} {axis.AxisTag!r} has an unbounded {curve.is_a()} as AxisCurve"
+            )
         count = len(item.to_polygon(settings)) - 1
         return [item.evaluate(0, end * i / count) for i in range(count + 1)]
 
     try:
         item = ifcopenshell.geom.map_shape(settings, curve)
         if item is None:
-            raise ValueError(f"IfcGridAxis #{axis.id()} {axis.AxisTag!r} has an AxisCurve that can not be interpreted")
+            raise ValueError(
+                f"IfcGridAxis #{axis.id()} {axis.AxisTag!r} has an AxisCurve that can not be interpreted"
+            )
         if isinstance(item, W.function_item):
             evaluator = W.function_item_evaluator(settings, item)
-            points = [np.array(evaluator.evaluate(u))[:3, 3] for u in evaluator.evaluation_points()]
+            points = [
+                np.array(evaluator.evaluate(u))[:3, 3]
+                for u in evaluator.evaluation_points()
+            ]
         else:
             points = sample(item)
     except RuntimeError as error:
@@ -218,7 +249,9 @@ def get_grid_axis_coordinates(axis: ifcopenshell.entity_instance) -> npt.NDArray
 
     local = np.ones((len(points), 4))
     # map_shape does not respect the "convert-back-units" setting, so we need to apply the unit scale ourselves
-    local[:, :3] = np.array(points) / ifcopenshell.util.unit.calculate_unit_scale(axis.file)
+    local[:, :3] = np.array(points) / ifcopenshell.util.unit.calculate_unit_scale(
+        axis.file
+    )
     matrix = get_placement(grids[0].ObjectPlacement)
     return (matrix @ local.T).T[:, :3]
 
@@ -258,3 +291,4 @@ def rotation(angle: float, axis: Literal["X", "Y", "Z"], is_degrees=True) -> Mat
             [0, 0, 0, 1]
         ])
     # fmt: on
+    raise ValueError(f"Unsupported rotation axis: {axis!r}")
