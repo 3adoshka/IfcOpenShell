@@ -1816,6 +1816,9 @@ private:
     // so whether background_color_'s alpha reaches the compositor at all.
     // Decided per configureSurface against the surface's advertised modes.
     bool surface_premultiplied_ = false;
+
+    // Whether the surface was configured with WGPUTextureUsage_CopySrc.
+    bool surface_copy_src_ = false;
 };
 
 #endif  // VIEWPORTCORE_H

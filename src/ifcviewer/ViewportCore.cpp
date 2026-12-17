@@ -7678,9 +7678,7 @@ void ViewportCore::configureSurface(int width_px, int height_px) {
         cfg.viewFormatCount = 1;
         cfg.viewFormats     = &surface_view_format_;
     }
-    // CopySrc lets the screenshot path copy the surface texture back to
-    // host memory. Trivial cost on all known backends.
-    cfg.usage       = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc;
+    cfg.usage       = WGPUTextureUsage_RenderAttachment;
     cfg.width       = std::uint32_t(width_px);
     cfg.height      = std::uint32_t(height_px);
 
@@ -7726,6 +7724,14 @@ void ViewportCore::configureSurface(int width_px, int height_px) {
 
     WGPUSurfaceCapabilities caps = {};
     wgpuSurfaceGetCapabilities(surface_, adapter_, &caps);
+    // CopySrc lets the screenshot path copy the surface texture back to
+    // host memory, so only include it when the surface advertises it.
+    surface_copy_src_ = (caps.usages & WGPUTextureUsage_CopySrc) != 0;
+    if (surface_copy_src_) {
+        cfg.usage |= WGPUTextureUsage_CopySrc;
+    } else if (!surface_configured_) {
+        Log::info() << "[wgpu] surface does not advertise CopySrc; screenshot readback unavailable";
+    }
     auto supports = [&](WGPUPresentMode mode) {
         for (std::size_t i = 0; i < caps.presentModeCount; ++i) {
             if (caps.presentModes[i] == mode) return true;
@@ -7851,6 +7857,11 @@ void ViewportCore::captureNextFrameToPng(const std::string& path,
 WGPUBuffer ViewportCore::encodeScreenshotCapture(
         WGPUCommandEncoder enc, WGPUTexture surface_texture,
         std::uint32_t& padded_bpr_out) {
+    if (!surface_copy_src_) {
+        Log::warn() << "[wgpu] skipping screenshot capture: surface lacks CopySrc usage";
+        padded_bpr_out = 0;
+        return nullptr;
+    }
     constexpr std::uint64_t kWgpuBytesPerRowAlign = 256;
     const std::uint32_t row_bytes_unpadded = std::uint32_t(configured_w_) * 4u;
     const std::uint32_t padded_bpr = std::uint32_t(
